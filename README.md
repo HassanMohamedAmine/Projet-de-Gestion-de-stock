@@ -7,7 +7,8 @@ Application de bureau pour **gérer le stock d'une petite boutique** : produits,
 - **Ajouter un produit** avec sa quantité, son prix d'achat et son prix de vente unitaires.
 - **Entrée de stock** : réapprovisionnement, qui augmente la valeur d'achat.
 - **Sortie de stock** (vente) : refusée si la quantité disponible est insuffisante. Chaque vente est enregistrée dans un historique (table `ventes`).
-- **Calcul automatique** de la valeur totale d'achat, de la valeur totale de vente et du gain ou de la perte de chaque produit.
+- **Calcul automatique** de la valeur totale d'achat et de la valeur totale de vente.
+- **Gain ou perte réels** : la marge de chaque vente, (prix de vente − prix d'achat) × quantité vendue. Le stock encore en rayon n'est pas compté comme une perte.
 - **Suppression** d'un produit, avec confirmation.
 - **Sauvegarde automatique** dans SQLite (`stock.db`) et **export CSV** (`stock_data.csv`) après chaque opération.
 - Messages d'erreur clairs en cas de saisie invalide (quantité non numérique, prix manquant…).
@@ -45,8 +46,9 @@ La base `stock.db` est créée automatiquement au premier lancement.
 ## Exemple
 
 1. Ajouter « Chaise » : quantité 10, achat 50 000, vente 75 000. La valeur d'achat est de 500 000.
-2. Sortie de 4 chaises : il en reste 6, la vente est enregistrée et la valeur de vente monte à 300 000.
-3. Entrée de 2 chaises : le stock passe à 8 et la valeur d'achat à 600 000.
+2. Sortie de 4 chaises : il en reste 6 et la vente est enregistrée. La valeur de vente est de 300 000, pour un **gain de 100 000** (4 × 25 000).
+3. Entrée de 2 chaises : le stock passe à 8 et la valeur d'achat à 600 000. Le gain reste de 100 000.
+4. Vente d'un produit en dessous de son prix d'achat : l'écart apparaît en **perte**.
 
 ## Ce que j'ai appris
 
@@ -57,7 +59,6 @@ La base `stock.db` est créée automatiquement au premier lancement.
 
 ## Pistes d'amélioration
 
-- Calculer la marge sur les **unités réellement vendues** (prix de vente − prix d'achat). Aujourd'hui, le stock encore invendu est compté comme une perte.
 - Regrouper les deux versions en une seule application.
 - Afficher le stock dans un tableau (`ttk.Treeview`) avec recherche et tri.
 - Ajouter des tests unitaires sur `Product` et `StockController`.

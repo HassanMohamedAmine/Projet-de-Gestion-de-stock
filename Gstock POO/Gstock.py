@@ -17,26 +17,32 @@ class Product:
         self.perte_totale = perte_totale
 
     def add_stock(self, quantite):
+        # Un réapprovisionnement augmente la valeur d'achat, mais ne change pas
+        # le bénéfice : rien n'a encore été vendu.
         self.quantite += quantite
         self.valeur_totale_achat += quantite * self.prix_achat_unitaire
-        self.calculate_gain_loss()
 
     def remove_stock(self, quantite):
         if self.quantite >= quantite:
             self.quantite -= quantite
             self.valeur_totale_vente += quantite * self.prix_vente_unitaire
-            self.calculate_gain_loss()
+            # Marge de cette vente : (prix de vente - prix d'achat) x quantité vendue.
+            # Le stock encore en rayon n'est ni un gain ni une perte.
+            self.apply_margin(quantite * (self.prix_vente_unitaire - self.prix_achat_unitaire))
             return True
         else:
             return False
 
-    def calculate_gain_loss(self):
-        if self.valeur_totale_vente >= self.valeur_totale_achat:
-            self.gain_total = self.valeur_totale_vente - self.valeur_totale_achat
-            self.perte_totale = 0
-        else:
-            self.perte_totale = self.valeur_totale_achat - self.valeur_totale_vente
-            self.gain_total = 0
+    def resultat_net(self):
+        """Bénéfice cumulé des ventes (négatif s'il s'agit d'une perte)."""
+        return self.gain_total - self.perte_totale
+
+    def apply_margin(self, marge):
+        self.set_resultat(self.resultat_net() + marge)
+
+    def set_resultat(self, resultat):
+        self.gain_total = max(resultat, 0)
+        self.perte_totale = max(-resultat, 0)
 
 class StockController:
     def __init__(self):
@@ -153,6 +159,23 @@ class StockController:
         for row in rows:
             product = Product(*row)
             self.stock[product.nom] = product
+        self.recompute_results_from_sales()
+
+    def recompute_results_from_sales(self):
+        """Recalcule gains et pertes à partir de l'historique des ventes.
+
+        Corrige les bases créées par l'ancienne version, qui comptait le stock
+        invendu comme une perte.
+        """
+        cursor = self.conn.cursor()
+        for product in self.stock.values():
+            cursor.execute('SELECT COALESCE(SUM(quantite * prix_vente_unitaire), 0), COALESCE(SUM(quantite), 0) '
+                           'FROM ventes WHERE nom_produit = ?', (product.nom,))
+            ventes, quantite_vendue = cursor.fetchone()
+            resultat = ventes - quantite_vendue * product.prix_achat_unitaire
+            if (product.gain_total, product.perte_totale) != (max(resultat, 0), max(-resultat, 0)):
+                product.set_resultat(resultat)
+                self.update_product_in_db(product)
 
     def save_product_to_db(self, product):
         cursor = self.conn.cursor()

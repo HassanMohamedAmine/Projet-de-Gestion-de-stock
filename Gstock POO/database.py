@@ -47,17 +47,19 @@ class Database:
         self.conn.commit()
 
     def remove_stock(self, name, quantity):
-        self.cursor.execute('''SELECT quantity, sale_price, total_sale_value, gain, loss FROM stock WHERE name = ?''', (name,))
+        self.cursor.execute('''SELECT quantity, sale_price, total_sale_value, gain, loss, purchase_price FROM stock WHERE name = ?''', (name,))
         result = self.cursor.fetchone()
         if result and result[0] >= quantity:
-            new_quantity = result[0] - quantity
-            new_sale_value = result[2] + quantity * result[1]
-            gain = new_sale_value - result[0] * result[1]
-            loss = 0 if gain > 0 else -gain
+            stock_qty, sale_price, total_sale_value, gain, loss, purchase_price = result
+            new_quantity = stock_qty - quantity
+            new_sale_value = total_sale_value + quantity * sale_price
+            # Marge de cette vente : (prix de vente - prix d'achat) x quantité vendue,
+            # ajoutée au résultat cumulé. Le stock invendu n'est pas une perte.
+            resultat = (gain - loss) + quantity * (sale_price - purchase_price)
             self.cursor.execute('''UPDATE stock
                                    SET quantity = ?, total_sale_value = ?, gain = ?, loss = ?, last_updated = ?
                                    WHERE name = ?''',
-                                (new_quantity, new_sale_value, max(gain, 0), max(loss, 0), datetime.now(), name))
+                                (new_quantity, new_sale_value, max(resultat, 0), max(-resultat, 0), datetime.now(), name))
             self.conn.commit()
             return True
         return False
